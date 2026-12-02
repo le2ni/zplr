@@ -142,6 +142,18 @@ deterministic font engine. Conformance tests decode the completed rasters with
 an independent test-only decoder and verify payloads, computed check digits,
 orientation, and geometry.
 
+### QR placement with `^FO`
+
+On a 203 dpi Zebra ZD410, the first row of a normally oriented QR code is
+`^BY` height minus one dot below the field origin. The initial barcode height
+is 10 dots, so `^FO20,20^BQN,2,5^FDQA,123456789^FS` starts at `(20,29)`.
+The box marks the field origin in the [ZD410 firmware preview](./docs/qr-origin-zd410.png).
+
+Set `^BY,,1` before the QR field to align its top row with `y=20`. Its
+modules are still five dots wide and tall, as specified by `^BQ`. The barcode
+height carries over to subsequent labels in the same render session. A
+width-only command such as `^BY2` keeps the current height.
+
 ## Stored formats
 
 `^DF`, `^XF`, and `^FN` provide in-memory templates. Expansion
