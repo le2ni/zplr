@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { renderZpl } from "@/index.node";
+import { getDot } from "./raster";
 
 function packedHash(data: Uint8Array): number {
   let hash = 0x811c9dc5;
@@ -223,6 +224,27 @@ describe("extended ZPL barcode families", () => {
       expect(packedHash(result.labels[0].raster.data)).toBe(expectedHash);
     }
   );
+
+  it.each([
+    ["", 29],
+    ["^BY,,10", 29],
+    ["^BY,,1", 20],
+  ] as const)("places the QR at the ZD410's measured row for ^FO20,20 with %j", async (by, y) => {
+    const result = await renderZpl(
+      "^XA^PW300^LL300^FO20,20^GB200,200,1^FS" +
+        `${by}^FO20,20^BQN,2,5^FDQA,123456789^FS^XZ`,
+      { printDensity: 8 }
+    );
+    expect(result.diagnostics).toEqual([]);
+    const { raster, highlightRegions } = result.labels[0];
+    expect(highlightRegions.find(({ type }) => type === "barcode")).toMatchObject({
+      x: 20, y, width: 105, height: 105,
+    });
+    // Sample the top-left finder inside the box's one-dot border.
+    expect(getDot(raster, 22, y - 1)).toBe(false);
+    expect(getDot(raster, 22, y)).toBe(true);
+    expect(getDot(raster, 22, y + 1)).toBe(true);
+  });
 
   it.each([
     ["N", 0xe973b7ed],

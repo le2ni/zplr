@@ -13,6 +13,17 @@ export function zplDotScale(commands: readonly { canonical: string; parameters: 
   return scale;
 }
 
+/** Logical label dots per active ^MU unit. */
+export function zplMeasurementScale(
+  unit: string | undefined,
+  logicalDotsPerMillimeter: number,
+  dotConversion: number
+): number {
+  if (unit === "I") return logicalDotsPerMillimeter * 25.4;
+  if (unit === "M") return logicalDotsPerMillimeter;
+  return dotConversion;
+}
+
 /** Parse the plain decimal syntax accepted by numeric ZPL parameters. */
 export function zplNumber(value: string | undefined): number | undefined {
   const normalized = value?.trim() ?? "";

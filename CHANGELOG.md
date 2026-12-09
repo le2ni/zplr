@@ -6,6 +6,7 @@ All notable changes follow Keep a Changelog. ZPLr uses semantic versioning from 
 
 ### Fixed
 
+- Preserved the barcode height across partial `^BY` updates so QR codes on subsequent labels keep their printer-measured position.
 - Implemented persistent `^JM` half-density rendering and corrected `^SF` serialization after field decoding.
 - Corrected `^FT` continuation, rotated resident-font baselines, block/graphic/barcode anchors, and inherited `^FW` justification.
 - Kept combining clusters intact during text flow and wrapping using native `Intl.Segmenter` when available, honored `^PA` default glyph selection, and consumed complete `^TB` literal-angle escapes.

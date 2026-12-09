@@ -92,7 +92,7 @@ function uniqueDiagnostics(diagnostics: ZplDiagnostic[]): ZplDiagnostic[] {
   });
 }
 
-function density(options: RenderDocumentOptions): PrintDensity {
+export function resolvePrintDensity(options: RenderDocumentOptions): PrintDensity {
   if ([6, 8, 12, 24].includes(options.printDensity ?? 0)) {
     return options.printDensity as PrintDensity;
   }
@@ -239,7 +239,7 @@ export async function renderDocumentWithPlatform<
   context: RenderDocumentContext = {}
 ): Promise<DocumentRenderResult<TCanvas>[]> {
   const results: DocumentRenderResult<TCanvas>[] = [];
-  const printDensity = density(options);
+  const printDensity = resolvePrintDensity(options);
   const fallback = fallbackDots(options, printDensity);
   const limits = resolveRenderLimits(options.limits);
   const pixelBudget = context.pixelBudget ?? { remaining: limits.maxPixels };

@@ -83,6 +83,24 @@ describe("modern render jobs", () => {
     expect(inherited.labels[0].width).toBe(203);
   });
 
+  it.each([
+    ["^BY,,90", 109],
+    ["^MUM^BY,,2^MUD", 35],
+  ] as const)("keeps the QR anchor from %s across a width-only ^BY update", async (setup, y) => {
+    const session = createRenderSession({ width: 300, height: 300, printDensity: 8 });
+    await session.render(`^XA${setup}^XZ^XA^BY2^XZ`);
+    const qr = "^XA^FO20,20^BQN,2,5^FDQA,123456789^FS^XZ";
+    const result = await session.render(qr);
+    expect(result.diagnostics).toEqual([]);
+    const { raster, highlightRegions } = result.labels[0];
+    expect(highlightRegions.find(({ type }) => type === "barcode")).toMatchObject({ x: 20, y });
+    expect(getDot(raster, 20, y - 1)).toBe(false);
+    expect(getDot(raster, 20, y)).toBe(true);
+    await session.reset();
+    const fresh = await session.render(qr);
+    expect(fresh.labels[0].highlightRegions.find(({ type }) => type === "barcode")?.y).toBe(29);
+  });
+
   it("retains ^MU conversion when a later command only changes its unit", async () => {
     const session = createRenderSession({ printDensity: 12 });
     await session.render("^XA^MUD,150,300^XZ");
