@@ -9,11 +9,13 @@ import { decodePng } from "./pngDecoder";
 import { decodeBmp, decodePcx } from "./imageDecoder";
 import {
   normalizeResourceName,
+  parseBarcodeDefaults,
   type InterpretResourceContext,
   type StoredGraphic,
 } from "./interpreter";
 import {
   renderDocumentWithPlatform,
+  resolvePrintDensity,
   resolveRenderLimits,
   type DocumentRenderResult,
 } from "./renderDocument";
@@ -35,7 +37,7 @@ import type {
   ZplLabelNode,
   ZplSyntaxState,
 } from "@/types/ZplDocument";
-import { zplDpiConversion } from "./zplNumbers";
+import { zplDotConversion, zplDotScale, zplDpiConversion, zplMeasurementScale } from "./zplNumbers";
 import { parseFieldNumber } from "./fieldNumber";
 import { SERIALIZATION_STEP } from "./serialization";
 
@@ -1866,10 +1868,27 @@ function storePersistentCommand(
   state: SessionState,
   documentId: number,
   renderLimits: RenderLimits,
-  diagnostics: ZplDiagnostic[]
+  diagnostics: ZplDiagnostic[],
+  logicalDotsPerMillimeter: number
 ): void {
   let storedCommand = command;
   if (command.code === "JM" && !["", "A", "B"].includes(command.parameters[0]?.trim().toUpperCase() ?? "")) return;
+  if (command.code === "BY") {
+    const mu = state.persistent.get("MU")?.command.parameters;
+    const scale = zplMeasurementScale(
+      mu?.[0],
+      logicalDotsPerMillimeter,
+      zplDotConversion(mu?.[1], mu?.[2], 1)
+    );
+    const previous = state.persistent.get("BY")?.command.parameters ?? [];
+    const parameters = parseBarcodeDefaults(command.parameters, scale).map(
+      (value, index) => value?.toString() ?? previous[index] ?? ""
+    );
+    while (parameters.at(-1) === "") parameters.pop();
+    storedCommand = cloneCommand(command);
+    storedCommand.parameters = parameters;
+    storedCommand.rawParameters = parameters.join(command.delimiter);
+  }
   if (command.code === "FW") {
     const previous = state.persistent.get("FW")?.command;
     const orientation = command.parameters[0]?.trim().toUpperCase();
@@ -2063,12 +2082,14 @@ function processJobCommand(
     applyRtcCommand(command, state.rtc, options);
   }
   if (PERSISTENT_COMMANDS.has(command.code)) {
+    const jm = state.persistent.get("JM")?.command;
     storePersistentCommand(
       command,
       state,
       documentId,
       renderLimits,
-      diagnostics
+      diagnostics,
+      resolvePrintDensity(options) / (jm ? zplDotScale([jm]) : 1)
     );
   }
 }
@@ -2247,13 +2268,16 @@ function withPersistentState(
   const start = label.commands[0]?.canonical === "^XA" ? [label.commands[0]] : [];
   const rest = label.commands.slice(start.length);
   const anchor = label.commands[0]?.span.start ?? label.span.start;
-  const inherited = [...state.persistent.values()].map((stored) => {
+  const inherited: ZplCommandNode[] = [];
+  for (const stored of state.persistent.values()) {
     const command = cloneCommand(stored.command);
     if (stored.documentId !== documentId) {
       command.span = { start: anchor, end: anchor };
     }
-    return command;
-  });
+    // Stored ^BY dimensions are already in logical dots. Apply them before ^MU.
+    if (command.code === "BY") inherited.unshift(command);
+    else inherited.push(command);
+  }
   return cloneLabel(label, [...start, ...inherited, ...rest]);
 }
 
@@ -2262,7 +2286,8 @@ function updatePersistentState(
   state: SessionState,
   documentId: number,
   renderLimits: RenderLimits,
-  diagnostics: ZplDiagnostic[]
+  diagnostics: ZplDiagnostic[],
+  logicalDotsPerMillimeter: number
 ): void {
   for (const command of label.commands) {
     if (
@@ -2274,7 +2299,8 @@ function updatePersistentState(
         state,
         documentId,
         renderLimits,
-        diagnostics
+        diagnostics,
+        logicalDotsPerMillimeter
       );
     }
   }
@@ -2582,7 +2608,8 @@ async function renderParsedDocument<TCanvas extends CanvasLike>(
       state,
       documentId,
       renderLimits,
-      persistenceDiagnostics
+      persistenceDiagnostics,
+      resolvePrintDensity(options) / zplDotScale(prepared.commands)
     );
     jobDiagnostics.push(
       ...persistenceDiagnostics.map((diagnostic) => ({

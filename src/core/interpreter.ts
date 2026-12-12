@@ -35,7 +35,7 @@ import {
   structuredPdf417Parts,
   type StructuredPdf417Part,
 } from "./pdf417Structured";
-import { zplDotConversion, zplDotScale, zplNumber } from "./zplNumbers";
+import { zplDotConversion, zplDotScale, zplMeasurementScale, zplNumber } from "./zplNumbers";
 import { parseFieldNumber } from "./fieldNumber";
 import { SERIALIZATION_STEP, serializeMasked, type SerializationCommand } from "./serialization";
 
@@ -255,6 +255,29 @@ function numberValue(
   if (parsed === undefined) return fallback;
   const clamped = Math.min(Math.max(parsed, min), max);
   return integer ? Math.trunc(clamped) : clamped;
+}
+
+function scaledDotValue(
+  value: string | undefined,
+  min: number,
+  max: number,
+  scale: number,
+  integer = true
+): number | undefined {
+  const parsed = zplNumber(value);
+  if (parsed === undefined) return undefined;
+  const clamped = Math.min(Math.max(parsed * scale, min), max);
+  return integer ? Math.round(clamped) : clamped;
+}
+
+/** Read the three ^BY parameters in command order, preserving omitted values. */
+export function parseBarcodeDefaults(parameters: readonly string[], scale: number) {
+  const ratio = zplNumber(parameters[1]);
+  return [
+    scaledDotValue(parameters[0], 1, 10, scale),
+    ratio === undefined ? undefined : Math.round(Math.min(3, Math.max(2, ratio)) * 10) / 10,
+    scaledDotValue(parameters[2], 1, 32000, scale),
+  ] as const;
 }
 
 function orientationValue(
@@ -904,26 +927,16 @@ export function interpretLabel(
   const fnValues = fieldNumberValues(label.commands);
   const dotsPerMillimeter =
     dpi === 150 ? 6 : dpi === 200 ? 8 : dpi === 300 ? 12 : 24;
-  const measurementScale = (): number => {
-    if (labelState.measurementUnit === "I") return dotsPerMillimeter * 25.4 / settings.dotScale;
-    if (labelState.measurementUnit === "M") return dotsPerMillimeter / settings.dotScale;
-    return labelState.dotConversion;
-  };
+  const measurementScale = () => zplMeasurementScale(
+    labelState.measurementUnit, dotsPerMillimeter / settings.dotScale, labelState.dotConversion
+  );
   const dotValue = (
     value: string | undefined,
     fallback: number,
     min: number,
     max: number,
     integer = true
-  ): number => {
-    const normalized = trimmed(value);
-    if (normalized === "") return fallback;
-    const parsed = zplNumber(normalized);
-    if (parsed === undefined) return fallback;
-    const scaled = parsed * measurementScale();
-    const clamped = Math.min(Math.max(scaled, min), max);
-    return integer ? Math.round(clamped) : clamped;
-  };
+  ): number => scaledDotValue(value, min, max, measurementScale(), integer) ?? fallback;
   const optionalDot = (
     value: string | undefined,
     min: number,
@@ -1443,37 +1456,16 @@ export function interpretLabel(
         settings.reverse = labelState.reverse;
         field.labelReverse = labelState.reverse;
         break;
-      case "BY":
+      case "BY": {
+        const [moduleWidth, ratio, height] = parseBarcodeDefaults(args, measurementScale());
+        const previous = labelState.barcodeDefaults;
         labelState.barcodeDefaults = {
-          moduleWidth: numberValue(
-            trimmed(args[0]) === ""
-              ? undefined
-              : String(dotValue(args[0], labelState.barcodeDefaults.moduleWidth, 1, 10)),
-            labelState.barcodeDefaults.moduleWidth,
-            1,
-            10,
-            true
-          ),
-          ratio:
-            Math.round(
-              numberValue(
-                args[1],
-                labelState.barcodeDefaults.ratio,
-                2,
-                3
-              ) * 10
-            ) / 10,
-          height: numberValue(
-            trimmed(args[2]) === ""
-              ? undefined
-              : String(dotValue(args[2], labelState.barcodeDefaults.height, 1, 32000)),
-            labelState.barcodeDefaults.height,
-            1,
-            32000,
-            true
-          ),
+          moduleWidth: moduleWidth ?? previous.moduleWidth,
+          ratio: ratio ?? previous.ratio,
+          height: height ?? previous.height,
         };
         break;
+      }
       case "FO":
         field.x =
           labelState.homeX +
