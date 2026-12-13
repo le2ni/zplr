@@ -4,9 +4,22 @@ All notable changes follow Keep a Changelog. ZPLr uses semantic versioning from 
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-13
+
+### Added
+
+- The web editor now supports offline use after the first visit, self-contained label sharing links, and 90° rotation of selected fields.
+
+### Changed
+
+- Standalone builds now open the editor at the site root. The landing page is maintained separately.
+- Updated the editor and build dependencies to resolve high and critical audit findings.
+
 ### Fixed
 
-- Preserved the barcode height across partial `^BY` updates so QR codes on subsequent labels keep their printer-measured position.
+- Preserved barcode height across width-only `^BY` updates so QR codes on subsequent labels match the printer's vertical position ([#3](https://github.com/le2ni/zplr/issues/3)).
+- Fixed browser imports of `zplr` so bundlers that honor the `browser` condition use the web entry point and avoid Node-only dependencies.
+- Corrected `^A` font metrics for proportional resident fonts and character handling for uppercase-only Font H.
 - Implemented persistent `^JM` half-density rendering and corrected `^SF` serialization after field decoding.
 - Corrected `^FT` continuation, rotated resident-font baselines, block/graphic/barcode anchors, and inherited `^FW` justification.
 - Kept combining clusters intact during text flow and wrapping using native `Intl.Segmenter` when available, honored `^PA` default glyph selection, and consumed complete `^TB` literal-angle escapes.
@@ -37,10 +50,6 @@ The remaining firmware-specific gaps are recorded in the [rendering audit](./ZPL
 
 - The 0.2 command-class renderer, legacy `parse`/`render`, top-level `renderDocument`, `parseAndRender*`, advanced render helpers, index-based browser helpers, and legacy command/context types.
 - The `dpi` option, `zpl-ii-2006` alias, prefixless capability lookup, and dependencies used only by the superseded Canvas pipeline.
-
-### Release status
-
-The package remains unreleased until `0.3.0-rc.1` passes external npm installation and Cloudflare preview testing. See `docs/RELEASE.md`.
 
 ## [0.2.0] - 2025-10-11
 
