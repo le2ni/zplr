@@ -4,6 +4,10 @@ All notable changes follow Keep a Changelog. ZPLr uses semantic versioning from 
 
 ## [Unreleased]
 
+### Fixed
+
+- Fixed white gaps where glyph strokes overlap in fonts such as Roboto Black ([#6](https://github.com/le2ni/zplr/issues/6)).
+
 ## [0.3.1] - 2026-12-13
 
 ### Added

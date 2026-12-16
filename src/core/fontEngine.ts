@@ -229,23 +229,31 @@ function rasterizeOutline(
     contour.map(map)
   );
   for (let y = 0; y < raster.height; y++) {
-    const intersections: number[] = [];
+    const intersections: { x: number; direction: number }[] = [];
     const scanY = y + 0.5;
     for (const contour of contours) {
       for (let index = 0; index < contour.length; index++) {
         const start = contour[index];
         const end = contour[(index + 1) % contour.length];
-        if ((start.y > scanY) === (end.y > scanY) || start.y === end.y) continue;
-        intersections.push(
-          start.x + ((scanY - start.y) * (end.x - start.x)) / (end.y - start.y)
-        );
+        if ((start.y > scanY) === (end.y > scanY)) continue;
+        const dy = end.y - start.y;
+        intersections.push({
+          x: start.x + ((scanY - start.y) * (end.x - start.x)) / dy,
+          direction: dy > 0 ? 1 : -1,
+        });
       }
     }
-    intersections.sort((left, right) => left - right);
-    for (let index = 0; index + 1 < intersections.length; index += 2) {
-      const start = Math.ceil(intersections[index] - 0.5);
-      const end = Math.floor(intersections[index + 1] - 0.5);
-      for (let x = start; x <= end; x++) setDot(raster, x, y);
+    // With nonzero winding, overlapping strokes add up and opposite edges cancel.
+    intersections.sort((left, right) => left.x - right.x);
+    let winding = 0;
+    let spanStart = 0;
+    for (const { x, direction } of intersections) {
+      if (winding === 0) spanStart = x;
+      winding += direction;
+      if (winding !== 0 || x === spanStart) continue;
+      const start = Math.max(0, Math.ceil(spanStart - 0.5));
+      const end = Math.min(raster.width - 1, Math.floor(x - 0.5));
+      for (let column = start; column <= end; column++) setDot(raster, column, y);
     }
   }
   return raster;
