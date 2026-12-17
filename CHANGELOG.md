@@ -4,9 +4,16 @@ All notable changes follow Keep a Changelog. ZPLr uses semantic versioning from 
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-17
+
 ### Fixed
 
 - Fixed white gaps where glyph strokes overlap in fonts such as Roboto Black ([#6](https://github.com/le2ni/zplr/issues/6)).
+
+### Security
+
+- Updated the Vite development dependency from 8.3.5 to 8.3.8 to address [GHSA-p4f5-76q4-ffq7](https://github.com/advisories/GHSA-p4f5-76q4-ffq7).
+- Updated the editor to [Nuxt 4.6.4](https://github.com/nuxt/nuxt/releases/tag/v4.6.4) and patched the transitive `semver` and `terser` dependencies in the build toolchain.
 
 ## [0.3.1] - 2026-12-13
 
